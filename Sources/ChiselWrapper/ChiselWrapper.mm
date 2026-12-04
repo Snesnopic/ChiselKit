@@ -297,7 +297,12 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     if (!_chiselCore) return NO;
     
     std::filesystem::path path([filePath UTF8String]);
-    return _chiselCore->isCompatible(path) ? YES : NO;
+    if (_chiselCore->isCompatible(path)) return YES;
+    // the facade only asks the MIME type, the executor falls back to the extension (CHD, CSO...)
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(path, ec) || ec) return NO;
+    static const chisel::ProcessorRegistry registry;
+    return registry.find_by_extension(path.extension().string()).empty() ? NO : YES;
 }
 
 - (NSArray<NSString *> *)supportedExtensions {
