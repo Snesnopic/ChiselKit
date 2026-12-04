@@ -116,6 +116,9 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
                 preserveMetadata:(BOOL)preserveMetadata
                  verifyChecksums:(BOOL)verifyChecksums
                  breakSignatures:(BOOL)breakSignatures
+                   copyUnchanged:(BOOL)copyUnchanged
+                 progressiveJpeg:(BOOL)progressiveJpeg
+                  exhaustiveFlac:(BOOL)exhaustiveFlac
                           dryRun:(BOOL)dryRun
                          threads:(uint32_t)threads
                  outputDirectory:(NSString *)outputDirectory {
@@ -125,6 +128,9 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     _options.preserve_metadata = preserveMetadata;
     _options.verify_checksums = verifyChecksums;
     _options.break_signatures = breakSignatures;
+    _options.copy_unchanged = copyUnchanged;
+    _options.jpeg_progressive = progressiveJpeg;
+    _options.flac_exhaustive = exhaustiveFlac;
     _threads = threads;
     _dryRun = dryRun ? true : false;
     

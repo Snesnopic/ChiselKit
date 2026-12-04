@@ -108,6 +108,9 @@ public actor Chisel {
     ///   - preserveMetadata: If `false`, processors drop the metadata inside the files they rewrite, such as Vorbis and Opus comments and MP3 text tags (cover art stays). Default is `true`.
     ///   - verifyChecksums: If `true`, performs a post-compression integrity check. Default is `false`.
     ///   - breakSignatures: If `true`, digitally signed files are optimized too, invalidating their signatures. Default is `false` (they are skipped).
+    ///   - copyUnchanged: With an `outputDirectory`, files that can't be improved are copied there as they are. If `false`, it gets only the files that got smaller. Default is `true`.
+    ///   - progressiveJpeg: If `true`, a JPEG may switch between baseline and progressive, whichever is smaller. If `false`, each JPEG keeps its scan type. Default is `true`.
+    ///   - exhaustiveFlac: If `true`, FLAC tries every block size and predictor instead of working from estimates: slightly smaller files, many times slower. Default is `false`.
     ///   - dryRun: If `true`, performs the analysis and compression but discards the output instead of replacing the original file. Default is `false`.
     ///   - threads: The number of concurrent threads to use. Defaults to half of the available logical cores.
     ///   - outputDirectory: An optional URL for the processed files. If `nil`, files are processed in-place.
@@ -116,6 +119,9 @@ public actor Chisel {
                           preserveMetadata: Bool = true,
                           verifyChecksums: Bool = false,
                           breakSignatures: Bool = false,
+                          copyUnchanged: Bool = true,
+                          progressiveJpeg: Bool = true,
+                          exhaustiveFlac: Bool = false,
                           dryRun: Bool = false,
                           threads: UInt32 = UInt32(max(1, ProcessInfo.processInfo.activeProcessorCount / 2)),
                           outputDirectory: URL? = nil) {
@@ -124,6 +130,9 @@ public actor Chisel {
                                          preserveMetadata: preserveMetadata,
                                          verifyChecksums: verifyChecksums,
                                          breakSignatures: breakSignatures,
+                                         copyUnchanged: copyUnchanged,
+                                         progressiveJpeg: progressiveJpeg,
+                                         exhaustiveFlac: exhaustiveFlac,
                                          dryRun: dryRun,
                                          threads: threads,
                                          outputDirectory: outputDirectory?.path)

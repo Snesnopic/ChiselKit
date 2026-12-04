@@ -41,6 +41,9 @@ typedef NS_ENUM(NSInteger, ChiselSkipReason) {
                 preserveMetadata:(BOOL)preserveMetadata
                  verifyChecksums:(BOOL)verifyChecksums
                  breakSignatures:(BOOL)breakSignatures
+                   copyUnchanged:(BOOL)copyUnchanged
+                 progressiveJpeg:(BOOL)progressiveJpeg
+                  exhaustiveFlac:(BOOL)exhaustiveFlac
                           dryRun:(BOOL)dryRun
                          threads:(uint32_t)threads
                  outputDirectory:(nullable NSString *)outputDirectory;
