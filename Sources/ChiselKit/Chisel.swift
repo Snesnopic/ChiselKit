@@ -118,7 +118,7 @@ public actor Chisel {
     ///   - iterations: The number of optimization passes for standard files. Default is 15.
     ///   - iterationsLarge: The number of optimization passes for large files. Default is 5.
     ///   - preserveMetadata: If `false`, processors drop the metadata inside the files they rewrite, such as Vorbis and Opus comments and MP3 text tags (cover art stays). Default is `true`.
-    ///   - verifyChecksums: If `true`, performs a post-compression integrity check. Default is `false`.
+    ///   - verifyChecksums: If `true`, every result is checked against its original, which is kept, with an error, when they don't match. Default is `true`.
     ///   - breakSignatures: If `true`, digitally signed files are optimized too, invalidating their signatures. Default is `false` (they are skipped).
     ///   - copyUnchanged: With an `outputDirectory`, files that can't be improved are copied there as they are. If `false`, it gets only the files that got smaller. Default is `true`.
     ///   - progressiveJpeg: If `true`, a JPEG may switch between baseline and progressive, whichever is smaller. If `false`, each JPEG keeps its scan type. Default is `true`.
@@ -130,7 +130,7 @@ public actor Chisel {
     public func configure(iterations: UInt32 = 15,
                           iterationsLarge: UInt32 = 5,
                           preserveMetadata: Bool = true,
-                          verifyChecksums: Bool = false,
+                          verifyChecksums: Bool = true,
                           breakSignatures: Bool = false,
                           copyUnchanged: Bool = true,
                           progressiveJpeg: Bool = true,
