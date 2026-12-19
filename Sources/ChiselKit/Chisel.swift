@@ -41,6 +41,34 @@ public enum SkipReason: Sendable {
     }
 }
 
+/// The kind of file a format is, as declared by the processor that handles it.
+public enum FileCategory: Sendable {
+    case archive
+    case audio
+    case database
+    case document
+    case font
+    case image
+    case scientific
+    case video
+    case unknown
+
+    init(_ category: ChiselFileCategory) {
+        switch category {
+        case .archive: self = .archive
+        case .audio: self = .audio
+        case .database: self = .database
+        case .document: self = .document
+        case .font: self = .font
+        case .image: self = .image
+        case .scientific: self = .scientific
+        case .video: self = .video
+        case .unknown: self = .unknown
+        @unknown default: self = .unknown
+        }
+    }
+}
+
 /// Represents a lifecycle event emitted by the C++ engine during processing.
 public enum ChiselEvent: Sendable {
     /// Emitted when the engine starts analyzing a container file.
@@ -62,8 +90,9 @@ public enum ChiselEvent: Sendable {
     case error(path: String, message: String, parentContainer: String?, isContainer: Bool)
 
     /// Emitted if a file is left as it was (e.g. no gain, unsupported), or a container isn't rebuilt.
+    /// - isUnsupported: true if chisel has nothing to do with the file, as opposed to one it handles but left alone.
     /// - message: the reason as text, for display.
-    case skipped(path: String, reason: SkipReason, message: String, parentContainer: String?, isContainer: Bool)
+    case skipped(path: String, reason: SkipReason, isUnsupported: Bool, message: String, parentContainer: String?, isContainer: Bool)
     
     /// Emitted when an extracted container is being re-assembled.
     case finalizeStart(path: String)
@@ -94,6 +123,7 @@ public actor Chisel {
     ///   - copyUnchanged: With an `outputDirectory`, files that can't be improved are copied there as they are. If `false`, it gets only the files that got smaller. Default is `true`.
     ///   - progressiveJpeg: If `true`, a JPEG may switch between baseline and progressive, whichever is smaller. If `false`, each JPEG keeps its scan type. Default is `true`.
     ///   - exhaustiveFlac: If `true`, FLAC tries every block size and predictor instead of working from estimates: slightly smaller files, many times slower. Default is `false`.
+    ///   - keepModificationTime: If `true`, every file chisel replaces or writes takes its original's modification time. Default is `false`.
     ///   - dryRun: If `true`, performs the analysis and compression but discards the output instead of replacing the original file. Default is `false`.
     ///   - threads: The number of concurrent threads to use. Defaults to half of the available logical cores.
     ///   - outputDirectory: An optional URL for the processed files. If `nil`, files are processed in-place.
@@ -105,6 +135,7 @@ public actor Chisel {
                           copyUnchanged: Bool = true,
                           progressiveJpeg: Bool = true,
                           exhaustiveFlac: Bool = false,
+                          keepModificationTime: Bool = false,
                           dryRun: Bool = false,
                           threads: UInt32 = UInt32(max(1, ProcessInfo.processInfo.activeProcessorCount / 2)),
                           outputDirectory: URL? = nil) {
@@ -116,6 +147,7 @@ public actor Chisel {
                                          copyUnchanged: copyUnchanged,
                                          progressiveJpeg: progressiveJpeg,
                                          exhaustiveFlac: exhaustiveFlac,
+                                         keepModificationTime: keepModificationTime,
                                          dryRun: dryRun,
                                          threads: threads,
                                          outputDirectory: outputDirectory?.path)
@@ -154,8 +186,8 @@ public actor Chisel {
                 continuation.yield(.error(path: path, message: error, parentContainer: parentContainer, isContainer: isContainer))
             }
 
-            wrapper.onSkipped = { path, reason, message, parentContainer, isContainer in
-                continuation.yield(.skipped(path: path, reason: SkipReason(reason), message: message, parentContainer: parentContainer, isContainer: isContainer))
+            wrapper.onSkipped = { path, reason, isUnsupported, message, parentContainer, isContainer in
+                continuation.yield(.skipped(path: path, reason: SkipReason(reason), isUnsupported: isUnsupported, message: message, parentContainer: parentContainer, isContainer: isContainer))
             }
             
             wrapper.onLog = { tag, msg, level in
@@ -206,5 +238,15 @@ public actor Chisel {
     /// - Returns: `true` if the file is compatible, `false` otherwise.
     public func isCompatible(file: URL) -> Bool {
         return wrapper.isCompatible(file.path)
+    }
+
+    /// The kind of file an extension is, with or without its dot, or `.unknown` if no processor handles it.
+    public static func category(forExtension fileExtension: String) -> FileCategory {
+        return FileCategory(ChiselWrapper.category(forExtension: fileExtension))
+    }
+
+    /// Whether walking a folder should leave this subfolder out: version control data and package caches.
+    public static func isSkippedFolder(_ folder: URL) -> Bool {
+        return ChiselWrapper.isSkippedFolder(folder.path)
     }
 }

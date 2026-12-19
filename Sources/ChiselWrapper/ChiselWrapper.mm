@@ -1,6 +1,7 @@
 #import <Foundation/Foundation.h>
 #import "ChiselWrapper.h"
 #include "chisel.hpp"
+#include "file_utils.hpp"
 #include "mime_detector.hpp"
 #include "logger.hpp"
 #include "log_sink.hpp"
@@ -85,6 +86,21 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     return ChiselSkipReasonUnsupported;
 }
 
+ChiselFileCategory ToChiselFileCategory(chisel::FileCategory category) {
+    switch (category) {
+        case chisel::FileCategory::Archive: return ChiselFileCategoryArchive;
+        case chisel::FileCategory::Audio: return ChiselFileCategoryAudio;
+        case chisel::FileCategory::Database: return ChiselFileCategoryDatabase;
+        case chisel::FileCategory::Document: return ChiselFileCategoryDocument;
+        case chisel::FileCategory::Font: return ChiselFileCategoryFont;
+        case chisel::FileCategory::Image: return ChiselFileCategoryImage;
+        case chisel::FileCategory::Scientific: return ChiselFileCategoryScientific;
+        case chisel::FileCategory::Video: return ChiselFileCategoryVideo;
+        case chisel::FileCategory::Unknown: return ChiselFileCategoryUnknown;
+    }
+    return ChiselFileCategoryUnknown;
+}
+
 } // namespace
 
 @implementation ChiselWrapper {
@@ -116,6 +132,7 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
                    copyUnchanged:(BOOL)copyUnchanged
                  progressiveJpeg:(BOOL)progressiveJpeg
                   exhaustiveFlac:(BOOL)exhaustiveFlac
+            keepModificationTime:(BOOL)keepModificationTime
                           dryRun:(BOOL)dryRun
                          threads:(uint32_t)threads
                  outputDirectory:(NSString *)outputDirectory {
@@ -128,6 +145,7 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     _options.copy_unchanged = copyUnchanged;
     _options.jpeg_progressive = progressiveJpeg;
     _options.flac_exhaustive = exhaustiveFlac;
+    _options.keep_modification_time = keepModificationTime;
     _threads = threads;
     _dryRun = dryRun ? true : false;
     
@@ -174,7 +192,8 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     bus.subscribe<chisel::FileAnalyzeSkippedEvent>([weakSelf](const chisel::FileAnalyzeSkippedEvent& e) {
         ChiselWrapper* strongSelf = weakSelf;
         if (strongSelf && strongSelf.onSkipped) {
-            strongSelf.onSkipped(NSStringFromPath(e.path), ToChiselSkipReason(e.reason), NSStringFromText(e.message),
+            strongSelf.onSkipped(NSStringFromPath(e.path), ToChiselSkipReason(e.reason), chisel::is_unsupported(e.reason) ? YES : NO,
+                                 NSStringFromText(e.message),
                                  NSStringFromPath(e.parent_container), NO);
         }
     });
@@ -197,7 +216,8 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     bus.subscribe<chisel::FileProcessSkippedEvent>([weakSelf](const chisel::FileProcessSkippedEvent& e) {
         ChiselWrapper* strongSelf = weakSelf;
         if (strongSelf && strongSelf.onSkipped) {
-            strongSelf.onSkipped(NSStringFromPath(e.path), ToChiselSkipReason(e.reason), NSStringFromText(e.message),
+            strongSelf.onSkipped(NSStringFromPath(e.path), ToChiselSkipReason(e.reason), chisel::is_unsupported(e.reason) ? YES : NO,
+                                 NSStringFromText(e.message),
                                  NSStringFromPath(e.parent_container), e.is_container ? YES : NO);
         }
     });
@@ -236,7 +256,8 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     bus.subscribe<chisel::ContainerFinalizeSkippedEvent>([weakSelf](const chisel::ContainerFinalizeSkippedEvent& e) {
         ChiselWrapper* strongSelf = weakSelf;
         if (strongSelf && strongSelf.onSkipped) {
-            strongSelf.onSkipped(NSStringFromPath(e.path), ToChiselSkipReason(e.reason), NSStringFromText(e.message),
+            strongSelf.onSkipped(NSStringFromPath(e.path), ToChiselSkipReason(e.reason), chisel::is_unsupported(e.reason) ? YES : NO,
+                                 NSStringFromText(e.message),
                                  NSStringFromPath(e.parent_container), NO);
         }
     });
@@ -322,6 +343,15 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
     }
     
     return array;
+}
+
++ (ChiselFileCategory)categoryForExtension:(NSString *)fileExtension {
+    static const chisel::ProcessorRegistry registry;
+    return ToChiselFileCategory(registry.category([fileExtension UTF8String]));
+}
+
++ (BOOL)isSkippedFolder:(NSString *)folderPath {
+    return chisel::is_skipped_folder(std::filesystem::path([folderPath UTF8String])) ? YES : NO;
 }
 
 @end

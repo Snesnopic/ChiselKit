@@ -18,6 +18,18 @@ typedef NS_ENUM(NSInteger, ChiselSkipReason) {
     ChiselSkipReasonChangedDuringRun,
 };
 
+typedef NS_ENUM(NSInteger, ChiselFileCategory) {
+    ChiselFileCategoryArchive,
+    ChiselFileCategoryAudio,
+    ChiselFileCategoryDatabase,
+    ChiselFileCategoryDocument,
+    ChiselFileCategoryFont,
+    ChiselFileCategoryImage,
+    ChiselFileCategoryScientific,
+    ChiselFileCategoryVideo,
+    ChiselFileCategoryUnknown,
+};
+
 @interface ChiselWrapper : NSObject
 
 @property (nonatomic, copy, nullable) void (^onAnalyzeStart)(NSString *path);
@@ -26,7 +38,7 @@ typedef NS_ENUM(NSInteger, ChiselSkipReason) {
 @property (nonatomic, copy, nullable) void (^onStart)(NSString *path, NSString * _Nullable parentContainer, BOOL isContainer);
 @property (nonatomic, copy, nullable) void (^onFinish)(NSString *path, uint64_t sizeBefore, uint64_t sizeAfter, BOOL replaced, NSString * _Nullable parentContainer, BOOL isContainer);
 @property (nonatomic, copy, nullable) void (^onError)(NSString *path, NSString *error, NSString * _Nullable parentContainer, BOOL isContainer);
-@property (nonatomic, copy, nullable) void (^onSkipped)(NSString *path, ChiselSkipReason reason, NSString *message, NSString * _Nullable parentContainer, BOOL isContainer);
+@property (nonatomic, copy, nullable) void (^onSkipped)(NSString *path, ChiselSkipReason reason, BOOL isUnsupported, NSString *message, NSString * _Nullable parentContainer, BOOL isContainer);
 @property (nonatomic, copy, nullable) void (^onLog)(NSString *tag, NSString *message, NSString *level);
 
 - (void)setOptionsWithIterations:(uint32_t)iterations
@@ -37,6 +49,7 @@ typedef NS_ENUM(NSInteger, ChiselSkipReason) {
                    copyUnchanged:(BOOL)copyUnchanged
                  progressiveJpeg:(BOOL)progressiveJpeg
                   exhaustiveFlac:(BOOL)exhaustiveFlac
+            keepModificationTime:(BOOL)keepModificationTime
                           dryRun:(BOOL)dryRun
                          threads:(uint32_t)threads
                  outputDirectory:(nullable NSString *)outputDirectory;
@@ -49,6 +62,8 @@ typedef NS_ENUM(NSInteger, ChiselSkipReason) {
 - (BOOL)isCompatible:(NSString *)filePath;
 - (NSArray<NSString *> *)supportedExtensions;
 - (NSArray<NSString *> *)supportedMimeTypes;
++ (ChiselFileCategory)categoryForExtension:(NSString *)fileExtension;
++ (BOOL)isSkippedFolder:(NSString *)folderPath;
 @end
 
 NS_ASSUME_NONNULL_END
