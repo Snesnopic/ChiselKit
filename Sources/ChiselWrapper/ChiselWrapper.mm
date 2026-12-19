@@ -87,9 +87,6 @@ ChiselSkipReason ToChiselSkipReason(chisel::SkipReason reason) {
 
 } // namespace
 
-@implementation ChiselArchiveNode
-@end
-
 @implementation ChiselWrapper {
     chisel::ProcessingOptions _options;
     uint32_t _threads;

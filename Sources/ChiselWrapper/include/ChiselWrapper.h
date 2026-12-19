@@ -18,13 +18,6 @@ typedef NS_ENUM(NSInteger, ChiselSkipReason) {
     ChiselSkipReasonChangedDuringRun,
 };
 
-@interface ChiselArchiveNode : NSObject
-@property (nonatomic, copy) NSString *name;
-@property (nonatomic, copy) NSString *mimeType;
-@property (nonatomic, assign) uint64_t size;
-@property (nonatomic, strong, nullable) NSArray<ChiselArchiveNode *> *children;
-@end
-
 @interface ChiselWrapper : NSObject
 
 @property (nonatomic, copy, nullable) void (^onAnalyzeStart)(NSString *path);

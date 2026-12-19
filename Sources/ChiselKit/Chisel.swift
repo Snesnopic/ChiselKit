@@ -1,23 +1,6 @@
 import Foundation
 import ChiselWrapper
 
-/// Represents an internal file structure, often extracted from a container archive.
-public struct FileNode: Identifiable, Sendable {
-    public let id = UUID()
-    
-    /// The filename.
-    public let name: String
-    
-    /// The detected MIME type of the file.
-    public let mimeType: String
-    
-    /// The uncompressed size of the file in bytes.
-    public let size: UInt64
-    
-    /// Children nodes if this file is itself a nested container.
-    public let children: [FileNode]?
-}
-
 /// Why the engine left a file as it was.
 public enum SkipReason: Sendable {
     /// A system or metadata file, e.g. .DS_Store or Thumbs.db.
@@ -200,14 +183,6 @@ public actor Chisel {
     /// - Returns: A string representing the detected MIME type (e.g., "application/zip").
     public func getMimeType(for file: URL) -> String {
         return wrapper.detectMimeType(file.path)
-    }
-    
-    private func mapNode(_ node: ChiselArchiveNode) -> FileNode {
-        let mappedChildren = node.children?.compactMap { mapNode($0) }
-        return FileNode(name: node.name,
-                        mimeType: node.mimeType,
-                        size: node.size,
-                        children: mappedChildren?.isEmpty == false ? mappedChildren : nil)
     }
     
     /// The current version of the underlying C++ library.
