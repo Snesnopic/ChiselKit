@@ -15,8 +15,8 @@ let package = Package(
     targets: [
         .binaryTarget(
             name: "libchisel",
-            url: "https://github.com/Snesnopic/chisel/releases/download/v2.2.0/Chisel.xcframework.zip",
-            checksum: "2e7ba9169c585709cf81f4d0aaf251eca05de6c8cc82ae3f4b219af3824ec715"
+            url: "https://github.com/Snesnopic/chisel/releases/download/v2.3.0/Chisel.xcframework.zip",
+            checksum: "dfb61a652adb95854cb8eb7a5ca246bf6521e1ab19dc16d449bc5193167cc229"
         ),
         
         .target(
