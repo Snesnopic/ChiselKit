@@ -33,7 +33,7 @@ typedef NS_ENUM(NSInteger, ChiselFileCategory) {
 @interface ChiselWrapper : NSObject
 
 @property (nonatomic, copy, nullable) void (^onAnalyzeStart)(NSString *path);
-@property (nonatomic, copy, nullable) void (^onAnalyzeComplete)(NSString *path, BOOL extracted, NSInteger numChildren, NSString * _Nullable parentContainer);
+@property (nonatomic, copy, nullable) void (^onAnalyzeComplete)(NSString *path, BOOL extracted, NSInteger numChildren, uint64_t size, uint64_t contentsSize, NSString * _Nullable parentContainer);
 @property (nonatomic, copy, nullable) void (^onFinalizeStart)(NSString *path);
 @property (nonatomic, copy, nullable) void (^onStart)(NSString *path, NSString * _Nullable parentContainer, BOOL isContainer);
 @property (nonatomic, copy, nullable) void (^onFinish)(NSString *path, uint64_t sizeBefore, uint64_t sizeAfter, BOOL replaced, NSString * _Nullable parentContainer, BOOL isContainer);
@@ -50,6 +50,9 @@ typedef NS_ENUM(NSInteger, ChiselFileCategory) {
                  progressiveJpeg:(BOOL)progressiveJpeg
                   exhaustiveFlac:(BOOL)exhaustiveFlac
             keepModificationTime:(BOOL)keepModificationTime
+                          useGpu:(BOOL)useGpu
+                formatIterations:(NSDictionary<NSString *, NSNumber *> *)formatIterations
+           formatIterationsLarge:(NSDictionary<NSString *, NSNumber *> *)formatIterationsLarge
                           dryRun:(BOOL)dryRun
                          threads:(uint32_t)threads
                  outputDirectory:(nullable NSString *)outputDirectory;
@@ -64,6 +67,8 @@ typedef NS_ENUM(NSInteger, ChiselFileCategory) {
 - (NSArray<NSString *> *)supportedMimeTypes;
 + (ChiselFileCategory)categoryForExtension:(NSString *)fileExtension;
 + (BOOL)isSkippedFolder:(NSString *)folderPath;
++ (NSArray<NSString *> *)zopfliFormats;
++ (nullable NSString *)gpuDeviceName;
 @end
 
 NS_ASSUME_NONNULL_END

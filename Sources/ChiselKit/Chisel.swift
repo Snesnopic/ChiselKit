@@ -69,14 +69,27 @@ public enum FileCategory: Sendable {
     }
 }
 
+/// Zopfli iteration counts of one format, in place of the run's. A count of 0 takes the run's; a large-file count of 0 takes a third of `iterations`, or the run's when that is 0 too.
+public struct FormatIterations: Sendable, Hashable {
+    public var iterations: UInt32
+    public var iterationsLarge: UInt32
+
+    public init(iterations: UInt32 = 0, iterationsLarge: UInt32 = 0) {
+        self.iterations = iterations
+        self.iterationsLarge = iterationsLarge
+    }
+}
+
 /// Represents a lifecycle event emitted by the C++ engine during processing.
 public enum ChiselEvent: Sendable {
     /// Emitted when the engine starts analyzing a container file.
     case analyzeStart(path: String)
     
-    /// Emitted when analysis is complete. Contains extraction details.
+    /// Emitted when analysis is complete. Contains extraction details. Other files may be recompressed already.
+    /// - size: the file's size in bytes.
+    /// - contentsSize: the total size in bytes of the files extracted from it, if any.
     /// - parentContainer: path of the container this file was extracted from, if any.
-    case analyzeComplete(path: String, extracted: Bool, numChildren: Int, parentContainer: String?)
+    case analyzeComplete(path: String, extracted: Bool, numChildren: Int, size: UInt64, contentsSize: UInt64, parentContainer: String?)
     
     /// Emitted right before a file compression begins.
     /// - parentContainer: path of the container this file was extracted from, if any.
@@ -89,7 +102,7 @@ public enum ChiselEvent: Sendable {
     /// Emitted if an error halts the processing of a specific file.
     case error(path: String, message: String, parentContainer: String?, isContainer: Bool)
 
-    /// Emitted if a file is left as it was (e.g. no gain, unsupported), or a container isn't rebuilt.
+    /// Emitted if a file is left as it was (e.g. no gain, unsupported), or a container isn't rebuilt. A stop gives one with reason `.interrupted` to every file not done yet, analyzed or not.
     /// - isUnsupported: true if chisel has nothing to do with the file, as opposed to one it handles but left alone.
     /// - message: the reason as text, for display.
     case skipped(path: String, reason: SkipReason, isUnsupported: Bool, message: String, parentContainer: String?, isContainer: Bool)
@@ -124,6 +137,8 @@ public actor Chisel {
     ///   - progressiveJpeg: If `true`, a JPEG may switch between baseline and progressive, whichever is smaller. If `false`, each JPEG keeps its scan type. Default is `true`.
     ///   - exhaustiveFlac: If `true`, FLAC tries every block size and predictor instead of working from estimates: slightly smaller files, many times slower. Default is `false`.
     ///   - keepModificationTime: If `true`, every file chisel replaces or writes takes its original's modification time. Default is `false`.
+    ///   - useGpu: If `true`, work goes to the GPU where there is one (today the exhaustive FLAC search). The output is the same. Default is `false`.
+    ///   - formatIterations: Iteration counts of their own for some formats, by the names in `zopfliFormats`. Default is none.
     ///   - dryRun: If `true`, performs the analysis and compression but discards the output instead of replacing the original file. Default is `false`.
     ///   - threads: The number of concurrent threads to use. Defaults to half of the available logical cores.
     ///   - outputDirectory: An optional URL for the processed files. If `nil`, files are processed in-place.
@@ -136,6 +151,8 @@ public actor Chisel {
                           progressiveJpeg: Bool = true,
                           exhaustiveFlac: Bool = false,
                           keepModificationTime: Bool = false,
+                          useGpu: Bool = false,
+                          formatIterations: [String: FormatIterations] = [:],
                           dryRun: Bool = false,
                           threads: UInt32 = UInt32(max(1, ProcessInfo.processInfo.activeProcessorCount / 2)),
                           outputDirectory: URL? = nil) {
@@ -148,6 +165,9 @@ public actor Chisel {
                                          progressiveJpeg: progressiveJpeg,
                                          exhaustiveFlac: exhaustiveFlac,
                                          keepModificationTime: keepModificationTime,
+                                         useGpu: useGpu,
+                                         formatIterations: formatIterations.mapValues { NSNumber(value: $0.iterations) },
+                                         formatIterationsLarge: formatIterations.mapValues { NSNumber(value: $0.iterationsLarge) },
                                          dryRun: dryRun,
                                          threads: threads,
                                          outputDirectory: outputDirectory?.path)
@@ -166,8 +186,8 @@ public actor Chisel {
                 continuation.yield(.analyzeStart(path: path))
             }
 
-            wrapper.onAnalyzeComplete = { path, extracted, numChildren, parentContainer in
-                continuation.yield(.analyzeComplete(path: path, extracted: extracted, numChildren: numChildren, parentContainer: parentContainer))
+            wrapper.onAnalyzeComplete = { path, extracted, numChildren, size, contentsSize, parentContainer in
+                continuation.yield(.analyzeComplete(path: path, extracted: extracted, numChildren: numChildren, size: size, contentsSize: contentsSize, parentContainer: parentContainer))
             }
 
             wrapper.onFinalizeStart = { path in
@@ -248,5 +268,15 @@ public actor Chisel {
     /// Whether walking a folder should leave this subfolder out: version control data and package caches.
     public static func isSkippedFolder(_ folder: URL) -> Bool {
         return ChiselWrapper.isSkippedFolder(folder.path)
+    }
+
+    /// The formats that take iteration counts of their own in `configure(formatIterations:)`, sorted.
+    public static var zopfliFormats: [String] {
+        return ChiselWrapper.zopfliFormats()
+    }
+
+    /// The name of the GPU `useGpu` would use, or `nil` without one. The first call sets the GPU up, off the caller's thread.
+    public static func gpuDeviceName() async -> String? {
+        return await Task.detached { ChiselWrapper.gpuDeviceName() }.value
     }
 }

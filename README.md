@@ -21,7 +21,11 @@ import ChiselKit
 let chisel = Chisel()
 
 // Optional: Configure the C++ engine parameters
-await chisel.configure(iterations: 20, threads: 4)
+await chisel.configure(
+    iterations: 20,
+    formatIterations: ["pdf": FormatIterations(iterations: 150, iterationsLarge: 50)],
+    threads: 4
+)
 
 let filesToProcess = [URL(fileURLWithPath: "/path/to/archive.zip")]
 
@@ -40,7 +44,7 @@ for await event in await chisel.process(files: filesToProcess) {
     case .error(let path, let message, _, _):
         print("Error processing \(path): \(message)")
 
-    case .skipped(let path, let reason, let message, _, _):
+    case .skipped(let path, let reason, _, let message, _, _):
         print("Skipped \(path) (\(reason)): \(message)")
 
     default:
@@ -53,7 +57,10 @@ for await event in await chisel.process(files: filesToProcess) {
 ## Events
 
 - Files found inside containers (archives, documents, audio covers) get their own events, and `parentContainer` names the container each one came from. A container's `.analyzeComplete` arrives before any event of the files inside it.
+- Analysis and recompression overlap: a file can start (`.start`) while others are still being analyzed, so new files can appear at any point of a run. `.analyzeComplete` carries the file's `size` and, for a container, the total size of what it holds (`contentsSize`).
 - `.skipped` carries a `SkipReason` (`junk`, `empty`, `unsupported`, `signed`, `nestingTooDeep`, `nothingToDo`, `noImprovement`, `interrupted`, `readOnly`, `changedDuringRun`) and a human-readable `message`.
 - Without an output directory files are replaced in place: an input that can't be written, or whose folder can't, is skipped as `readOnly`, and one that something else changes during the run as `changedDuringRun`.
-- After `stop()`, every file that was running or waiting to be recompressed reports `.skipped` with reason `interrupted`. Files still waiting to be analyzed get no event.
+- After `stop()`, every file that wasn't done reports `.skipped` with reason `interrupted`, files still waiting to be analyzed included.
+- `formatIterations` gives some formats zopfli iteration counts of their own, by the names in `Chisel.zopfliFormats` (`"zip"` also covers Office documents, EPUB and the like). A count of 0 takes the run's own; a large-file count of 0 takes a third of the format's count.
+- `useGpu` lets chisel use the GPU (Metal), for now only in the exhaustive FLAC search; the result is the same. `Chisel.gpuDeviceName()` returns `nil` where there is no usable GPU (always on watchOS). Its first call sets the GPU up and takes about a second.
 - The callbacks are rebound on every `process(files:)` call, so two runs at the same time need two `Chisel` instances.

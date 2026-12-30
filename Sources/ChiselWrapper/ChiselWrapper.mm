@@ -2,6 +2,7 @@
 #import "ChiselWrapper.h"
 #include "chisel.hpp"
 #include "file_utils.hpp"
+#include "gpu.hpp"
 #include "mime_detector.hpp"
 #include "logger.hpp"
 #include "log_sink.hpp"
@@ -133,6 +134,9 @@ ChiselFileCategory ToChiselFileCategory(chisel::FileCategory category) {
                  progressiveJpeg:(BOOL)progressiveJpeg
                   exhaustiveFlac:(BOOL)exhaustiveFlac
             keepModificationTime:(BOOL)keepModificationTime
+                          useGpu:(BOOL)useGpu
+                formatIterations:(NSDictionary<NSString *, NSNumber *> *)formatIterations
+           formatIterationsLarge:(NSDictionary<NSString *, NSNumber *> *)formatIterationsLarge
                           dryRun:(BOOL)dryRun
                          threads:(uint32_t)threads
                  outputDirectory:(NSString *)outputDirectory {
@@ -146,6 +150,15 @@ ChiselFileCategory ToChiselFileCategory(chisel::FileCategory category) {
     _options.jpeg_progressive = progressiveJpeg;
     _options.flac_exhaustive = exhaustiveFlac;
     _options.keep_modification_time = keepModificationTime;
+    _options.use_gpu = useGpu;
+    _options.format_iterations.clear();
+    NSMutableSet<NSString *> *formats = [NSMutableSet setWithArray:formatIterations.allKeys];
+    [formats addObjectsFromArray:formatIterationsLarge.allKeys];
+    for (NSString *format in formats) {
+        _options.format_iterations[std::string([format UTF8String])] = {
+            .iterations = formatIterations[format].unsignedIntegerValue,
+            .iterations_large = formatIterationsLarge[format].unsignedIntegerValue};
+    }
     _threads = threads;
     _dryRun = dryRun ? true : false;
     
@@ -176,7 +189,8 @@ ChiselFileCategory ToChiselFileCategory(chisel::FileCategory category) {
         ChiselWrapper* strongSelf = weakSelf;
         if (strongSelf && strongSelf.onAnalyzeComplete) {
             strongSelf.onAnalyzeComplete(NSStringFromPath(e.path), e.extracted ? YES : NO,
-                                         static_cast<NSInteger>(e.num_children), NSStringFromPath(e.parent_container));
+                                         static_cast<NSInteger>(e.num_children), static_cast<uint64_t>(e.size),
+                                         static_cast<uint64_t>(e.contents_size), NSStringFromPath(e.parent_container));
         }
     });
 
@@ -352,6 +366,21 @@ ChiselFileCategory ToChiselFileCategory(chisel::FileCategory category) {
 
 + (BOOL)isSkippedFolder:(NSString *)folderPath {
     return chisel::is_skipped_folder(std::filesystem::path([folderPath UTF8String])) ? YES : NO;
+}
+
++ (NSArray<NSString *> *)zopfliFormats {
+    static const chisel::ProcessorRegistry registry;
+    NSMutableArray<NSString *> *array = [NSMutableArray array];
+    for (const auto format : registry.zopfli_formats()) {
+        [array addObject:[[NSString alloc] initWithBytes:format.data() length:format.size() encoding:NSUTF8StringEncoding]];
+    }
+    return array;
+}
+
+// the first call sets the GPU up, so it shouldn't run on the main thread
++ (nullable NSString *)gpuDeviceName {
+    if (!chisel::gpu::available()) return nil;
+    return NSStringFromText(chisel::gpu::device_name());
 }
 
 @end
