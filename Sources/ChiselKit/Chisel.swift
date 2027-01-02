@@ -84,13 +84,13 @@ public struct FormatIterations: Sendable, Hashable {
 public enum ChiselEvent: Sendable {
     /// Emitted when the engine starts analyzing a container file.
     case analyzeStart(path: String)
-    
+
     /// Emitted when analysis is complete. Contains extraction details. Other files may be recompressed already.
     /// - size: the file's size in bytes.
     /// - contentsSize: the total size in bytes of the files extracted from it, if any.
     /// - parentContainer: path of the container this file was extracted from, if any.
     case analyzeComplete(path: String, extracted: Bool, numChildren: Int, size: UInt64, contentsSize: UInt64, parentContainer: String?)
-    
+
     /// Emitted right before a file compression begins.
     /// - parentContainer: path of the container this file was extracted from, if any.
     /// - isContainer: true if this refers to the container's own recompression, not one of its extracted children.
@@ -106,10 +106,10 @@ public enum ChiselEvent: Sendable {
     /// - isUnsupported: true if chisel has nothing to do with the file, as opposed to one it handles but left alone.
     /// - message: the reason as text, for display.
     case skipped(path: String, reason: SkipReason, isUnsupported: Bool, message: String, parentContainer: String?, isContainer: Bool)
-    
+
     /// Emitted when an extracted container is being re-assembled.
     case finalizeStart(path: String)
-    
+
     /// A generic log message from the C++ core (either the EventBus-driven
     /// pipeline logs, or chisel's own internal Logger diagnostics).
     case log(tag: String, message: String, level: String)
@@ -122,9 +122,9 @@ public enum ChiselEvent: Sendable {
 /// a thread-safe way to process files using Swift Structured Concurrency.
 public actor Chisel {
     private let wrapper = ChiselWrapper()
-    
+
     public init() {}
-    
+
     /// Configures the underlying C++ compression engine.
     ///
     /// - Parameters:
@@ -193,7 +193,7 @@ public actor Chisel {
             wrapper.onFinalizeStart = { path in
                 continuation.yield(.finalizeStart(path: path))
             }
-            
+
             wrapper.onStart = { path, parentContainer, isContainer in
                 continuation.yield(.start(path: path, parentContainer: parentContainer, isContainer: isContainer))
             }
@@ -209,13 +209,13 @@ public actor Chisel {
             wrapper.onSkipped = { path, reason, isUnsupported, message, parentContainer, isContainer in
                 continuation.yield(.skipped(path: path, reason: SkipReason(reason), isUnsupported: isUnsupported, message: message, parentContainer: parentContainer, isContainer: isContainer))
             }
-            
+
             wrapper.onLog = { tag, msg, level in
                 continuation.yield(.log(tag: tag, message: msg, level: level))
             }
-            
+
             let paths = files.map { $0.path }
-            
+
             Task.detached {
                 self.wrapper.recompressFiles(paths)
                 continuation.finish()
@@ -236,17 +236,17 @@ public actor Chisel {
     public func getMimeType(for file: URL) -> String {
         return wrapper.detectMimeType(file.path)
     }
-    
+
     /// The current version of the underlying C++ library.
     public var version: String {
         return wrapper.version()
     }
-    
+
     /// A list of all file extensions supported by the registered processors.
     public var supportedExtensions: [String] {
         return wrapper.supportedExtensions()
     }
-    
+
     /// A list of all MIME types supported by the registered processors.
     public var supportedMimeTypes: [String] {
         return wrapper.supportedMimeTypes()
